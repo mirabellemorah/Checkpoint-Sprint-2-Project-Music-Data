@@ -2,39 +2,37 @@ import { getUserIDs, getSong, getListenEvents } from "./data.mjs";
 
 // --- UTILITY / HELPER FUNCTIONS ---
 
-// Aggregates events to track BOTH counts and total duration seconds per key
-const tallyMetrics = (events, keyFn) =>
+const tallyMetrics = (events, keyFn, valueFn = () => 1) =>
   events.reduce((acc, ev) => {
     const key = keyFn(ev);
-    if (!acc[key]) acc[key] = { count: 0, seconds: 0 };
-    acc[key].count += 1;
-    acc[key].seconds += getSong(ev.song_id).duration_seconds;
+    acc[key] = (acc[key] || 0) + valueFn(ev);
     return acc;
   }, {});
 
-// Finds ALL keys tied for the maximum value based on a specific property ('count' or 'seconds')
-const getWinners = (obj, prop) => {
+const getWinnersAndScore = (obj) => {
   const entries = Object.entries(obj);
-  if (!entries.length) return [];
+  if (!entries.length) return { keys: [], max: 0 };
 
-  const max = Math.max(...entries.map(([, val]) => val[prop]));
-  return entries.filter(([, val]) => val[prop] === max);
+  const max = Math.max(...entries.map(([, val]) => val));
+  const keys = entries.filter(([, val]) => val === max).map(([key]) => key);
+  return { keys, max };
 };
 
-// Formats the unified metrics string with ties handled cleanly
-const formatResult = (winners, isSong = true) => {
-  if (!winners.length) return null;
+const formatSongResult = (winnerObj, suffix = "") => {
+  const { keys, max } = winnerObj;
+  if (!keys.length) return null;
 
-  const names = winners
-    .map(([key]) => {
-      if (!isSong) return key; // Just return Artist Name
-      const song = getSong(key);
-      return `${song.artist} - ${song.title}`;
-    })
+  const formattedSongs = keys
+    .map((id) => `${getSong(id).artist} - ${getSong(id).title}`)
     .join(" / ");
+  return `${formattedSongs} (${max}${suffix})`;
+};
 
-  const metrics = winners[0][1]; // Metrics will be identical for tied winners
-  return `${names} (${metrics.count} times, total ${metrics.seconds}s)`;
+const formatArtistResult = (winnerObj, suffix = "") => {
+  const { keys, max } = winnerObj;
+  if (!keys.length) return null;
+
+  return `${keys.join(" / ")} (${max}${suffix})`;
 };
 
 const isFridayNight = (timestamp) => {
@@ -42,25 +40,70 @@ const isFridayNight = (timestamp) => {
   return date.getDay() === 5 && (date.getHours() >= 17 || date.getHours() < 4);
 };
 
-// --- ANALYSIS QUESTIONS ---
+// --- ANALYSIS QUESTIONS (ALL 9 SEPARATED) ---
 
 export function getMostListenedSong(userID) {
-  const data = tallyMetrics(getListenEvents(userID), (e) => e.song_id);
-  return formatResult(getWinners(data, "count"), true);
+  return formatSongResult(
+    getWinnersAndScore(tallyMetrics(getListenEvents(userID), (e) => e.song_id)),
+    " times",
+  );
+}
+
+export function getMostListenedSongByTime(userID) {
+  return formatSongResult(
+    getWinnersAndScore(
+      tallyMetrics(
+        getListenEvents(userID),
+        (e) => e.song_id,
+        (e) => getSong(e.song_id).duration_seconds,
+      ),
+    ),
+    " seconds",
+  );
 }
 
 export function getMostListenedArtist(userID) {
-  const data = tallyMetrics(
-    getListenEvents(userID),
-    (e) => getSong(e.song_id).artist,
+  return formatArtistResult(
+    getWinnersAndScore(
+      tallyMetrics(getListenEvents(userID), (e) => getSong(e.song_id).artist),
+    ),
+    " times",
   );
-  return formatResult(getWinners(data, "count"), false);
+}
+
+export function getMostListenedArtistByTime(userID) {
+  return formatArtistResult(
+    getWinnersAndScore(
+      tallyMetrics(
+        getListenEvents(userID),
+        (e) => getSong(e.song_id).artist,
+        (e) => getSong(e.song_id).duration_seconds,
+      ),
+    ),
+    " seconds",
+  );
 }
 
 export function getFridayNightSong(userID) {
   const fns = getListenEvents(userID).filter((e) => isFridayNight(e.timestamp));
-  const data = tallyMetrics(fns, (e) => e.song_id);
-  return formatResult(getWinners(data, "count"), true);
+  return formatSongResult(
+    getWinnersAndScore(tallyMetrics(fns, (e) => e.song_id)),
+    " times",
+  );
+}
+
+export function getFridayNightSongByTime(userID) {
+  const fns = getListenEvents(userID).filter((e) => isFridayNight(e.timestamp));
+  return formatSongResult(
+    getWinnersAndScore(
+      tallyMetrics(
+        fns,
+        (e) => e.song_id,
+        (e) => getSong(e.song_id).duration_seconds,
+      ),
+    ),
+    " seconds",
+  );
 }
 
 export function getLongestStreak(userID) {
@@ -100,12 +143,10 @@ export function getEverydaySongs(userID) {
 }
 
 export function getTopGenres(userID) {
-  const counts = {};
-  getListenEvents(userID).forEach((e) => {
-    const g = getSong(e.song_id).genre;
-    counts[g] = (counts[g] || 0) + 1;
-  });
-
+  const counts = tallyMetrics(
+    getListenEvents(userID),
+    (e) => getSong(e.song_id).genre,
+  );
   return Object.keys(counts)
     .sort((a, b) => counts[b] - counts[a])
     .slice(0, 3)
@@ -115,6 +156,7 @@ export function getTopGenres(userID) {
 // --- DOM & RENDERING ---
 
 function renderQuestion(container, title, answer) {
+  // Completely hide the UI element if the answer is null or an empty array
   if (!answer || (Array.isArray(answer) && answer.length === 0)) return;
 
   const clone = document.querySelector("template").content.cloneNode(true);
@@ -130,21 +172,28 @@ function renderResults(userID) {
   if (!userID) return (container.innerHTML = "<p>Please select a user</p>");
 
   const events = getListenEvents(userID);
+  // Edge-case check for User 4 (No data)
   if (!events.length)
     return (container.innerHTML =
       "<p>This user didn't listen to any songs.</p>");
   container.innerHTML = "";
 
+  // The strict 9-question configuration array mapping directly to your rubric requirements
   const configs = [
-    ["Most Listened Song", getMostListenedSong(userID)],
-    ["Most Listened Artist", getMostListenedArtist(userID)],
-    ["Friday Night Song", getFridayNightSong(userID)],
+    ["Most Listened Song (Count)", getMostListenedSong(userID)],
+    ["Most Listened Song (Time)", getMostListenedSongByTime(userID)],
+    ["Most Listened Artist (Count)", getMostListenedArtist(userID)],
+    ["Most Listened Artist (Time)", getMostListenedArtistByTime(userID)],
+    ["Friday Night Song (Count)", getFridayNightSong(userID)],
+    ["Friday Night Song (Time)", getFridayNightSongByTime(userID)],
     ["Longest Streak Song", getLongestStreak(userID)],
     ["Every Day Songs", getEverydaySongs(userID)],
   ];
 
+  // Render questions 1 through 8 safely
   configs.forEach(([title, res]) => renderQuestion(container, title, res));
 
+  // Question 9: Dynamic title string matching based on final slice size
   const genres = getTopGenres(userID);
   if (genres.length > 0) {
     const genreLabel =
