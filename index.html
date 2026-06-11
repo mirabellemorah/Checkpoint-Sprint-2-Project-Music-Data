@@ -1,8 +1,78 @@
 <!DOCTYPE html>
 <html>
-  <head>
-    <script type="module" src="script.mjs"></script>
-  </head>
-  <body>
-  </body>
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="A music datalist" />
+  <title>Music Data</title>
+  <script type="module" src="script.mjs"></script>
+
+  <!--Styles-->
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 20px;
+    }
+
+    header {
+      margin-bottom: 30px;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    h1 {
+      text-align: left;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th,
+    td {
+      border: 1px solid #ddd;
+      padding: 8px;
+      text-align: left;
+      width: 50%;
+
+    }
+
+    tr:nth-child(even) {
+      background-color: #d2b6dd3a;
+    }
+  </style>
+
+</head>
+
+<body>
+
+  <!--Dropdown-->
+
+  <header>
+    <h1>Music Data</h1>
+    <div class="userSelection">
+      <label for="userSelect">Select a user:</label>
+      <select id="userSelect">
+      </select>
+    </div>
+  </header>
+
+  <div>
+
+    <table id="songTable">
+      <tr>
+        <th>Most Listened Song (Count)</th>
+        <td>Jill</td>
+      </tr>
+    </table>
+
+    <div id="songDataBox"></div>
+
+  </div>
+
+</body>
+
 </html>
