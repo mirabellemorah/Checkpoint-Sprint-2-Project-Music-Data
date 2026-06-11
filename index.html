@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="A music datalist" />
-  <title>Music Data</title>
+  <meta name="description" content="A music data analytics tool showing listening statistics" />
+  <title>Music Data Analytics</title>
   <script type="module" src="script.mjs"></script>
 
   <!--Styles-->
@@ -40,8 +40,8 @@
 
     }
 
-    tr:nth-child(even) {
-      background-color: #d2b6dd3a;
+    td:nth-child(even) {
+      background-color: #8555983a;
     }
   </style>
 
@@ -52,30 +52,26 @@
   <!--Dropdown-->
 
   <header>
-    <h1>Music Data</h1>
+    <h1>Music Data Analytics</h1>
     <div class="userSelection">
       <label for="userSelect">Select a user:</label>
-      <select id="userSelect">
+      <select id="userSelect" aria-label="Select a user to view their music listening statistics">
       </select>
     </div>
   </header>
 
-  <div>
-
+  <main>
     <template>
-
-      <table id="songTable">
-        <tr id="artistRow">
-          <th id="songQuestion">Most Listened Song (Count)</th>
-          <td id="songAnswer">Jill</td>
+      <table>
+        <tr>
+          <th id="songQuestion" scope="row">Most Listened Song (Count)</th>
+          <td id="songAnswer">—</td>
         </tr>
       </table>
-
     </template>
 
-    <div id="songDataBox"></div>
-
-  </div>
+    <section id="songDataBox" aria-live="polite" aria-label="User music listening statistics"></section>
+  </main>
 
 </body>
 
